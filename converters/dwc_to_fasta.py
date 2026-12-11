@@ -59,9 +59,19 @@ HEADER_SENTINEL = {"occurrenceId", "occurrenceID", "id", "ID", "coreid", "coreId
 def strip_delimiters(value: str) -> str:
     return str(value).replace("|", "/").replace(">", "") if value else ""
 
+# Darwin Core archives exported from a SQL backend write an unset field as the
+# literal two characters \N, not as an empty one. Carried through, it becomes a
+# typeStatus of "\N", a non-numeric decimalLatitude, and -- the one that does
+# real harm -- a family or genus named "\N", which a consensus walk downstream
+# reads as a name two references could agree or disagree on. 2,857 of NBDL's
+# 2,909 records carry at least one. Only this exact marker is treated as null:
+# "NULL" and "none" are plausible real values in a locality or a collector.
+SQL_NULL = "\\N"
+
+
 def sanitize(value: str) -> str:
     """ASCII-safe, whitespace→underscore, for BLAST/vsearch header compatibility."""
-    if not value:
+    if not value or str(value).strip() == SQL_NULL:
         return ""
     normalized = unicodedata.normalize("NFD", value)
     ascii_only = normalized.encode("ascii", "ignore").decode("ascii")
@@ -97,8 +107,13 @@ def build_higher_classification(row: dict) -> str:
     """Semicolon-separated taxonomy from kingdom down to species binomial."""
     parts = []
     for rank in ("kingdom", "phylum", "class", "order", "family", "genus"):
+        # The ranks are joined here before sanitize() ever sees them, so the
+        # SQL null marker has to be dropped on the way in -- inside the joined
+        # string it is no longer the whole value and sanitize() cannot tell it
+        # from a name. An unset rank leaves a gap in the chain, which is what
+        # every other source does too.
         val = row.get(rank, "").strip()
-        if val:
+        if val and val != SQL_NULL:
             parts.append(val)
     genus    = row.get("genus", "").strip()
     specific = row.get("specificEpiphet", "").strip()

@@ -374,6 +374,47 @@ if [[ "$BUILD_COMBINED" == true ]]; then
     COUNT=$(grep -c "^>" "$COMBINED")
     echo "  Done — $COUNT sequences written to $COMBINED"
 
+    # ── header shape check (Tier 2) ──────────────────────────────────────────
+    # Every header must have 23 pipe-separated fields, no whitespace and no SQL
+    # null marker. All three have actually happened, each silently, and none
+    # was caught by a count: the sequences were intact and the totals right.
+    #
+    #   field count  NBDL's identifiedBy lists collectors as "Pogonoski | Bray",
+    #                and the pipe is this header's own delimiter, so 28 records
+    #                shifted every field after it.
+    #   whitespace   PR2's typeStatus holds "type strain", and vsearch cuts a
+    #                label at its first whitespace, so 641 references went into
+    #                the index with 6 fields and no taxonomy at all.
+    #   \N           a DwC export writes an unset field as the two characters
+    #                \N, which in a rank column is a taxon name the consensus
+    #                walk downstream will compare against a real one.
+    #
+    # --notrunclabels above makes the UDB itself safe from the second, but a
+    # header with a space still breaks anything that splits on one, so it is
+    # still a converter bug and still fails here.
+    echo ""
+    echo "  Checking header shape …"
+    BADSHAPE=$(grep "^>" "$COMBINED" | awk -F'|' 'NF != 23 { print; if (++n == 5) exit }')
+    BADSHAPE_N=$(grep "^>" "$COMBINED" | awk -F'|' 'NF != 23' | wc -l | tr -d ' ')
+    BADSPACE_N=$(grep "^>" "$COMBINED" | grep -c ' ' || true)
+    # The SQL null marker a DwC export writes for an unset field. In a rank
+    # column it becomes a taxon name that a consensus walk will compare.
+    BADNULL_N=$(grep "^>" "$COMBINED" | grep -c '\\N' || true)
+    if [[ "$BADSHAPE_N" -gt 0 || "$BADSPACE_N" -gt 0 || "$BADNULL_N" -gt 0 ]]; then
+        echo "  FAILED — the combined FASTA has malformed headers:" >&2
+        [[ "$BADSHAPE_N" -gt 0 ]] && echo "    $BADSHAPE_N of $COUNT do not have 23 fields" >&2
+        [[ "$BADSPACE_N" -gt 0 ]] && echo "    $BADSPACE_N of $COUNT contain whitespace" >&2
+        [[ "$BADNULL_N"  -gt 0 ]] && echo "    $BADNULL_N of $COUNT contain a literal \\N" >&2
+        echo "  e.g." >&2
+        { [[ -n "$BADSHAPE" ]] && echo "$BADSHAPE"
+          grep "^>" "$COMBINED" | grep ' ' | head -2
+          grep "^>" "$COMBINED" | grep '\\N' | head -2; } \
+            | head -5 | cut -c1-160 | sed 's/^/    /' >&2
+        echo "  Fix the converter that produced them; do not index this FASTA." >&2
+        exit 1
+    fi
+    echo "  OK — all $COUNT headers have 23 fields, no whitespace, no null markers"
+
     # ── build vsearch UDB index ───────────────────────────────────────────────
     if [[ "$DO_UDB" == true ]]; then
         echo ""
@@ -383,8 +424,16 @@ if [[ "$BUILD_COMBINED" == true ]]; then
         UDB="$OUTPUT_DIR/${OUTPUT_NAME}.udb"
         LOG="$OUTPUT_DIR/${OUTPUT_NAME}.log"
         echo "  Word length: $WORDLENGTH"
+        # --notrunclabels or vsearch cuts every label at its first whitespace,
+        # keeping only the fields before it and silently discarding the rest of
+        # the 23. A search against such an index returns a reference with no
+        # taxonomy and no source, so it contributes nothing to a consensus and
+        # can be selected as a nameless answer. It is invisible in the build:
+        # the sequence is intact, the counts are right, the self-hit test below
+        # passes. 641 PR2 references were in that state in the 2026-09-30 index,
+        # from the single value `type strain` in their typeStatus field.
         vsearch --makeudb_usearch "$COMBINED" --output "$UDB" --log "$LOG" \
-                --wordlength "$WORDLENGTH"
+                --notrunclabels --wordlength "$WORDLENGTH"
         echo "  Done — $UDB"
 
         # ── self-hit smoke test (Tier 3) ─────────────────────────────────────

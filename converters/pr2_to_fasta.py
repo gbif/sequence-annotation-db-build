@@ -148,7 +148,11 @@ def build_header(row, dataset: str, target_gene: str) -> str:
         sanitize(scientific_name),
         sanitize(row.get("pr2_latitude")),
         sanitize(row.get("pr2_longitude")),
-        get_type_status(row.get("gb_note")),
+        # sanitize() like every other field: get_type_status can return
+        # "type strain", the one value here with a space in it, and a space in
+        # a header is a truncation point for anything that splits labels on
+        # whitespace -- vsearch's index builder among them.
+        sanitize(get_type_status(row.get("gb_note"))),
         "",                                         # catalogueNumber not in PR2
         "",                                         # identifiedBy not in PR2
         taxon_rank,

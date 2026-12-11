@@ -167,17 +167,30 @@ Every converter emits the same 23 pipe-separated fields:
  domain|kingdom|phylum|class|order|family|genus|species
 ```
 
-Empty fields are allowed; the count is not. Field values must not contain `|` or `>` — the
-converters strip both.
+Empty fields are allowed; the count is not. A field value must contain none of:
+
+| | why |
+|---|---|
+| `\|` or `>` | the field delimiter and the record marker — the converters strip both |
+| whitespace | `vsearch --makeudb_usearch` cuts a label at its first whitespace, so everything after it is dropped from the index — the converters replace it with `_` |
+| a literal `\N` | the SQL null marker a DwC export writes for an unset field; in a rank column it becomes a taxon name the consensus walk downstream will compare |
+
+All three have reached a shipped index. `bin/build.sh` now fails on any of them
+before building the UDB — see Verification below.
 
 ## Verification
 
-Two checks run automatically and fail the build:
+Three checks run automatically and fail the build:
 
 - **Every download** is checked for being empty, being an HTML error page rather than data, and
   for archive integrity (`unzip -t` / `tar -tzf` / `gzip -t`). Cached files are re-checked
   before reuse and re-fetched if they fail. Downloads land in `.part` files and are renamed only
   after passing, so an interrupted transfer is never cached as complete.
+- **Every header in the combined FASTA** must have 23 fields, no whitespace and no literal
+  `\N`, checked before the UDB is built. Each of those three has shipped silently in a past
+  index: the sequence was intact, the record count was right, and the self-hit test below
+  passed, while the taxonomy was gone or wrong.
+
 - **The finished UDB** is queried with ~200 sequences sampled from every source. Each must find
   itself at >=99% identity; below 95% the build fails and leaves the sample and results in
   `output/fasta/.udb_selftest.*` for inspection. This is the only check that catches a
