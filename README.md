@@ -57,6 +57,31 @@ Override with `--wordlength N` to compare. Two things to know when you do:
 - **A search adopts the word length stored in the UDB**, so the server needs no matching
   flag; point it at the new index and it uses k=12.
 
+### Runs of N
+
+Runs of `N` longer than one base are shortened to a single `N` in the combined FASTA and
+the UDB (`--n-run-cap`, default 1). vsearch scores `N` as a match for any base, so a
+GenBank gap placeholder matches whatever lands in it. In the 2026-09-30 index a 262 bp
+fungal ITS2 query hit `ncbi_matk` OR360811.1 at 100% identity, 0 mismatches, entirely
+inside that record's 510-`N` gap. The real hit, UNITE at 94.7%, then fell outside a
+4-point identity window downstream and was dropped.
+
+That index held 43,447 sequences (0.86%) with a run of 5 or more, 10,618 with a run of
+100 or more, and runs up to 1,464 bases. They are concentrated in sources taken straight
+from GenBank: `bell_brosi_rbcl` 4.1% of its sequences, `ncbi_matk` and several MIDORI gene
+sets about 2.5%, `its2_global` 1.9%. PR2, RefSeq ITS, BOLDistilled and UNITE carry runs no
+longer than 2, 3, 21 and 40 bases.
+
+A cap of 1 leaves no run worth matching. A cap of 5 would match how GBIF sanitises query
+sequences, but each capped run would still count as up to 5 free matches: 2.5 identity
+points on a 200 bp query, inside the window.
+
+Every known base is kept and every record keeps its accession; only the placeholder
+shrinks. The per-source FASTAs are left as converted, and every shortened run is listed in
+`<output-name>.n_runs_capped.tsv` with the record's id, source, marker, original length,
+the run's start and its original length. `--n-run-cap off` indexes the sequences as
+converted.
+
 ## Quick start
 
 ```bash
@@ -73,6 +98,7 @@ Outputs land in `output/fasta/`:
 gbif_dna_taxonomy_annotation.fasta   combined, all sources
 gbif_dna_taxonomy_annotation.udb     the vsearch index
 gbif_dna_taxonomy_annotation.log     vsearch's own build log
+gbif_dna_taxonomy_annotation.n_runs_capped.tsv   every run of N shortened, see "Runs of N"
 <source>.fasta                       one per source, kept for inspection
 ```
 
@@ -91,6 +117,7 @@ bash bin/build.sh --index-only                 rebuild the combined FASTA and UD
 bash bin/build.sh --config other.yaml          use a different config file
 bash bin/build.sh --output-name small_12s      name the combined FASTA/UDB
 bash bin/build.sh --wordlength 8               UDB k-mer length, 3-15 (default 12)
+bash bin/build.sh --n-run-cap 5                longest run of N kept, or off (default 1)
 bash bin/build.sh --source-dir  /mnt/data      where downloads are stored
 bash bin/build.sh --output-dir  /mnt/data/out  where FASTAs and the UDB are written
 ```
@@ -191,7 +218,10 @@ Three checks run automatically and fail the build:
   index: the sequence was intact, the record count was right, and the self-hit test below
   passed, while the taxonomy was gone or wrong.
 
-- **The finished UDB** is queried with ~200 sequences sampled from every source. Each must find
+- **Capping runs of `N`** must leave the record count unchanged.
+
+- **The finished UDB** is queried with ~200 sequences sampled from every source, capped the
+  same way as the index. Each must find
   itself at >=99% identity; below 95% the build fails and leaves the sample and results in
   `output/fasta/.udb_selftest.*` for inspection. This is the only check that catches a
   structurally plausible but corrupt index.
