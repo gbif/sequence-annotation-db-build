@@ -79,8 +79,10 @@ points on a 200 bp query, inside the window.
 Every known base is kept and every record keeps its accession; only the placeholder
 shrinks. The per-source FASTAs are left as converted, and every shortened run is listed in
 `<output-name>.n_runs_capped.tsv` with the record's id, source, marker, original length,
-the run's start and its original length. `--n-run-cap off` indexes the sequences as
-converted.
+the run's start and its original length. A record left shorter than 32 bases is dropped and
+listed in `<output-name>.dropped_too_short.tsv`; vsearch would otherwise discard it
+silently. In the 2026-09-30 index that was nine `nbdl_12s` records made of nothing but `N`.
+`--n-run-cap off` indexes the sequences as converted.
 
 ## Quick start
 
@@ -99,6 +101,7 @@ gbif_dna_taxonomy_annotation.fasta   combined, all sources
 gbif_dna_taxonomy_annotation.udb     the vsearch index
 gbif_dna_taxonomy_annotation.log     vsearch's own build log
 gbif_dna_taxonomy_annotation.n_runs_capped.tsv   every run of N shortened, see "Runs of N"
+gbif_dna_taxonomy_annotation.dropped_too_short.tsv   records under 32 bases after capping
 <source>.fasta                       one per source, kept for inspection
 ```
 
@@ -218,7 +221,7 @@ Three checks run automatically and fail the build:
   index: the sequence was intact, the record count was right, and the self-hit test below
   passed, while the taxonomy was gone or wrong.
 
-- **Capping runs of `N`** must leave the record count unchanged.
+- **Capping runs of `N`** must account for every record: written, or listed as dropped.
 
 - **The finished UDB** is queried with ~200 sequences sampled from every source, capped the
   same way as the index. Each must find

@@ -434,23 +434,38 @@ if [[ "$BUILD_COMBINED" == true ]]; then
     # combined FASTA, and so the UDB, is capped. Every run shortened is listed in
     # the manifest with its original position and length, so a capped reference
     # can always be traced back to what its source published.
+    #
+    # A record left shorter than 32 bases is dropped here and listed, not left
+    # for vsearch to discard: --makeudb_usearch drops anything under 32 without
+    # failing, so the index would hold fewer records than the FASTA it was built
+    # from, with a line in its log the only sign. Capping the 2026-09-30 index
+    # left nine nbdl_12s records, nothing but N, one base long.
     NRUN_MANIFEST="$OUTPUT_DIR/${OUTPUT_NAME}.n_runs_capped.tsv"
+    NRUN_DROPPED="$OUTPUT_DIR/${OUTPUT_NAME}.dropped_too_short.tsv"
     if [[ "$N_RUN_CAP" == off ]]; then
         echo ""
         echo "  Runs of N: not capped (--n-run-cap off)"
-        rm -f "$NRUN_MANIFEST"
+        rm -f "$NRUN_MANIFEST" "$NRUN_DROPPED"
     else
         echo ""
         echo "  Capping runs of N at $N_RUN_CAP …"
         python3 "$REPO_ROOT/bin/cap_n_runs.py" --cap "$N_RUN_CAP" \
-            --manifest "$NRUN_MANIFEST" < "$COMBINED" > "$COMBINED.tmp"
+            --manifest "$NRUN_MANIFEST" --dropped "$NRUN_DROPPED" \
+            < "$COMBINED" > "$COMBINED.tmp"
         mv "$COMBINED.tmp" "$COMBINED"
         CAPPED_COUNT=$(grep -c "^>" "$COMBINED")
-        if [[ "$CAPPED_COUNT" -ne "$COUNT" ]]; then
-            echo "  FAILED — capping changed the record count: $COUNT -> $CAPPED_COUNT" >&2
+        DROPPED_COUNT=$(( $(wc -l < "$NRUN_DROPPED") - 1 ))
+        if [[ $(( CAPPED_COUNT + DROPPED_COUNT )) -ne "$COUNT" ]]; then
+            echo "  FAILED — capping lost records: $COUNT in, $CAPPED_COUNT written, $DROPPED_COUNT dropped" >&2
             exit 1
         fi
         echo "  Manifest: $NRUN_MANIFEST"
+        if [[ "$DROPPED_COUNT" -gt 0 ]]; then
+            echo "  Dropped $DROPPED_COUNT records under 32 bases after capping, listed in $NRUN_DROPPED:"
+            tail -n +2 "$NRUN_DROPPED" | head -5 | cut -f1-5 | sed 's/^/    /'
+            [[ "$DROPPED_COUNT" -gt 5 ]] && echo "    …"
+        fi
+        COUNT="$CAPPED_COUNT"
     fi
 
     # ── build vsearch UDB index ───────────────────────────────────────────────
@@ -490,7 +505,8 @@ if [[ "$BUILD_COMBINED" == true ]]; then
         # The parts are uncapped; cap the sample the same way as the index, or a
         # reference with a long gap cannot find itself at >=99%.
         if [[ "$N_RUN_CAP" != off ]]; then
-            python3 "$REPO_ROOT/bin/cap_n_runs.py" --cap "$N_RUN_CAP" --manifest /dev/null \
+            python3 "$REPO_ROOT/bin/cap_n_runs.py" --cap "$N_RUN_CAP" \
+                --manifest /dev/null --dropped /dev/null \
                 < "$SAMPLE" > "$SAMPLE.tmp" 2>/dev/null
             mv "$SAMPLE.tmp" "$SAMPLE"
         fi
