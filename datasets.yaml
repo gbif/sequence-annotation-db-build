@@ -5,13 +5,24 @@
 #   - create source-data/<short_name>/
 #   - download all endpoints (skips files already present)
 #   - run prepare_cmd once (skipped if prepare_sentinel path already exists)
-#   - run convert_cmd to produce output/fasta/<short_name>_<target_gene>.fasta
+#   - run convert_cmd to produce output/fasta/<dataset_name>.fasta
+#
+# short_name and dataset_name are different identifiers and coincide for most
+# but not all entries. short_name names the SOURCE: it is the source-data/
+# directory and the name used to select a dataset on the command line.
+# dataset_name names the OUTPUT: it is the per-dataset FASTA's basename and
+# the value written into the `dataset` field of every header the converter
+# emits, so it travels with each sequence into the search index and the hits
+# table, where it is the key downstream consumers join reference metadata on.
+# Treat it as a stable identifier -- renaming one orphans every record that
+# already carries it.
 #
 # Update endpoint URLs when new database versions are released.
 
 datasets:
 
   - short_name: mitofish
+    dataset_name: mitofish_12s
     version: "2026-04"
     target_gene: SSU_rRNA_12S_mitochondrial
     taxonomic_scope: Fish (Actinopterygii, Chondrichthyes)
@@ -30,6 +41,7 @@ datasets:
     postprocess_fasta: mitofish_12s_deduped
 
   - short_name: nbdl
+    dataset_name: nbdl_12s
     version: "2024"   # no formal version; update if the archive is refreshed
     target_gene: SSU_rRNA_12S_mitochondrial
     taxonomic_scope: Australian fauna (all groups)
@@ -43,6 +55,7 @@ datasets:
     convert_cmd: python3 converters/dwc_to_fasta.py source-data/nbdl/extracted nbdl_12s --target-gene SSU_rRNA_12S_mitochondrial --filter-gene 12s
 
   - short_name: midori2
+    dataset_name: midori2_12s
     version: GB269
     target_gene: SSU_rRNA_12S_mitochondrial
     taxonomic_scope: Vertebrates (12S rRNA, GenBank-derived)
@@ -59,6 +72,7 @@ datasets:
     convert_cmd: python3 converters/midori2_to_fasta.py source-data/midori2/MIDORI2_UNIQ_NUC_GB269_srRNA_BLAST.fasta midori2_12s --target-gene SSU_rRNA_12S_mitochondrial
 
   - short_name: midori2_cytb
+    dataset_name: midori2_cytb
     version: GB269
     target_gene: CytB
     taxonomic_scope: Metazoa (cytochrome b, GenBank-derived)
@@ -74,6 +88,7 @@ datasets:
     convert_cmd: python3 converters/midori2_to_fasta.py source-data/midori2_cytb/MIDORI2_UNIQ_NUC_GB269_Cytb_BLAST.fasta midori2_cytb --target-gene CytB
 
   - short_name: midori2_co2
+    dataset_name: midori2_co2
     version: GB269
     target_gene: COII
     taxonomic_scope: Metazoa (cytochrome c oxidase subunit II, GenBank-derived)
@@ -89,6 +104,7 @@ datasets:
     convert_cmd: python3 converters/midori2_to_fasta.py source-data/midori2_co2/MIDORI2_UNIQ_NUC_GB269_CO2_BLAST.fasta midori2_co2 --target-gene COII
 
   - short_name: midori2_co3
+    dataset_name: midori2_co3
     version: GB269
     target_gene: COIII
     taxonomic_scope: Metazoa (cytochrome c oxidase subunit III, GenBank-derived)
@@ -104,6 +120,7 @@ datasets:
     convert_cmd: python3 converters/midori2_to_fasta.py source-data/midori2_co3/MIDORI2_UNIQ_NUC_GB269_CO3_BLAST.fasta midori2_co3 --target-gene COIII
 
   - short_name: midori2_nd1
+    dataset_name: midori2_nd1
     version: GB269
     target_gene: ND1
     taxonomic_scope: Metazoa (NADH dehydrogenase subunit 1, GenBank-derived)
@@ -119,6 +136,7 @@ datasets:
     convert_cmd: python3 converters/midori2_to_fasta.py source-data/midori2_nd1/MIDORI2_UNIQ_NUC_GB269_ND1_BLAST.fasta midori2_nd1 --target-gene ND1
 
   - short_name: midori2_nd2
+    dataset_name: midori2_nd2
     version: GB269
     target_gene: ND2
     taxonomic_scope: Metazoa (NADH dehydrogenase subunit 2, GenBank-derived)
@@ -134,6 +152,7 @@ datasets:
     convert_cmd: python3 converters/midori2_to_fasta.py source-data/midori2_nd2/MIDORI2_UNIQ_NUC_GB269_ND2_BLAST.fasta midori2_nd2 --target-gene ND2
 
   - short_name: midori2_nd3
+    dataset_name: midori2_nd3
     version: GB269
     target_gene: ND3
     taxonomic_scope: Metazoa (NADH dehydrogenase subunit 3, GenBank-derived)
@@ -149,6 +168,7 @@ datasets:
     convert_cmd: python3 converters/midori2_to_fasta.py source-data/midori2_nd3/MIDORI2_UNIQ_NUC_GB269_ND3_BLAST.fasta midori2_nd3 --target-gene ND3
 
   - short_name: midori2_nd4
+    dataset_name: midori2_nd4
     version: GB269
     target_gene: ND4
     taxonomic_scope: Metazoa (NADH dehydrogenase subunit 4, GenBank-derived)
@@ -164,6 +184,7 @@ datasets:
     convert_cmd: python3 converters/midori2_to_fasta.py source-data/midori2_nd4/MIDORI2_UNIQ_NUC_GB269_ND4_BLAST.fasta midori2_nd4 --target-gene ND4
 
   - short_name: midori2_nd4l
+    dataset_name: midori2_nd4l
     version: GB269
     target_gene: ND4L
     taxonomic_scope: Metazoa (NADH dehydrogenase subunit 4L, GenBank-derived)
@@ -179,6 +200,7 @@ datasets:
     convert_cmd: python3 converters/midori2_to_fasta.py source-data/midori2_nd4l/MIDORI2_UNIQ_NUC_GB269_ND4L_BLAST.fasta midori2_nd4l --target-gene ND4L
 
   - short_name: midori2_nd5
+    dataset_name: midori2_nd5
     version: GB269
     target_gene: ND5
     taxonomic_scope: Metazoa (NADH dehydrogenase subunit 5, GenBank-derived)
@@ -194,6 +216,7 @@ datasets:
     convert_cmd: python3 converters/midori2_to_fasta.py source-data/midori2_nd5/MIDORI2_UNIQ_NUC_GB269_ND5_BLAST.fasta midori2_nd5 --target-gene ND5
 
   - short_name: midori2_nd6
+    dataset_name: midori2_nd6
     version: GB269
     target_gene: ND6
     taxonomic_scope: Metazoa (NADH dehydrogenase subunit 6, GenBank-derived)
@@ -209,6 +232,7 @@ datasets:
     convert_cmd: python3 converters/midori2_to_fasta.py source-data/midori2_nd6/MIDORI2_UNIQ_NUC_GB269_ND6_BLAST.fasta midori2_nd6 --target-gene ND6
 
   - short_name: midori2_atp6
+    dataset_name: midori2_atp6
     version: GB269
     target_gene: atp6
     taxonomic_scope: Metazoa (ATP synthase F0 subunit 6, GenBank-derived)
@@ -224,6 +248,7 @@ datasets:
     convert_cmd: python3 converters/midori2_to_fasta.py source-data/midori2_atp6/MIDORI2_UNIQ_NUC_GB269_A6_BLAST.fasta midori2_atp6 --target-gene atp6
 
   - short_name: midori2_atp8
+    dataset_name: midori2_atp8
     version: GB269
     target_gene: atp8
     taxonomic_scope: Metazoa (ATP synthase F0 subunit 8, GenBank-derived)
@@ -239,6 +264,7 @@ datasets:
     convert_cmd: python3 converters/midori2_to_fasta.py source-data/midori2_atp8/MIDORI2_UNIQ_NUC_GB269_A8_BLAST.fasta midori2_atp8 --target-gene atp8
 
   - short_name: midori2_16s
+    dataset_name: midori2_16s
     version: GB269
     target_gene: LSU_rRNA_16S_mitochondrial
     taxonomic_scope: Metazoa (16S rRNA (mitochondrial large subunit), GenBank-derived)
@@ -254,6 +280,7 @@ datasets:
     convert_cmd: python3 converters/midori2_to_fasta.py source-data/midori2_16s/MIDORI2_UNIQ_NUC_GB269_lrRNA_BLAST.fasta midori2_16s --target-gene LSU_rRNA_16S_mitochondrial
 
   - short_name: pr2
+    dataset_name: pr2_18s
     version: "5.1.0"
     target_gene: SSU_rRNA_18S_eukaryotic
     taxonomic_scope: Protists and algae (18S rRNA)
@@ -269,6 +296,7 @@ datasets:
     postprocess_fasta: pr2_18s_deduped
 
   - short_name: boldistilled
+    dataset_name: boldistilled_coi
     # The endpoint always serves the current release; the converter resolves the
     # release month from the extracted filenames and records it next to the output
     # FASTA as <output>.version. Do not pin a version here — it would go stale silently.
@@ -286,6 +314,7 @@ datasets:
     convert_cmd: python3 converters/boldistilled_to_fasta.py source-data/boldistilled/source boldistilled_coi --target-gene COI
 
   - short_name: unite
+    dataset_name: unite_its
     version: "10.0"
     target_gene: ITS_region
     taxonomic_scope: Fungi and other eukaryotes (ITS)
@@ -301,6 +330,7 @@ datasets:
     convert_cmd: python3 converters/unite_to_fasta.py source-data/unite/sh_general_release_dynamic_s_all_19.02.2025.fasta unite_its --target-gene ITS_region
 
   - short_name: refSeq_arc_16s
+    dataset_name: refSeq_arc_16s
     version: "2026-05-01"
     target_gene: SSU_rRNA_16S_prokaryotic
     taxonomic_scope: Archaea (16S rRNA, NCBI RefSeq)
@@ -314,6 +344,7 @@ datasets:
     convert_cmd: python3 converters/dwc_to_fasta.py source-data/refSeq_arc_16s/extracted refSeq_arc_16s --target-gene SSU_rRNA_16S_prokaryotic --filter-gene 16s
 
   - short_name: refSeq_bac_16s
+    dataset_name: refSeq_bac_16s
     version: "2026-05-01"
     target_gene: SSU_rRNA_16S_prokaryotic
     taxonomic_scope: Bacteria (16S rRNA, NCBI RefSeq)
@@ -327,6 +358,7 @@ datasets:
     convert_cmd: python3 converters/dwc_to_fasta.py source-data/refSeq_bac_16s/extracted refSeq_bac_16s --target-gene SSU_rRNA_16S_prokaryotic --filter-gene 16s
 
   - short_name: refseq_its
+    dataset_name: refseq_its
     version: null   # TODO: record version when download URL is confirmed
     target_gene: ITS_region
     taxonomic_scope: Fungi and land plants (ITS, NCBI RefSeq)
@@ -340,6 +372,7 @@ datasets:
     convert_cmd: python3 converters/dwc_to_fasta.py source-data/refseq_its/extracted refseq_its --target-gene ITS_region --filter-gene its
 
   - short_name: its2_global
+    dataset_name: its2_global
     version: "2023-01-17"
     target_gene: ITS2
     taxonomic_scope: Viridiplantae (ITS2)
@@ -357,6 +390,7 @@ datasets:
     postprocess_fasta: its2_global_deduped
 
   - short_name: bell_brosi_rbcl
+    dataset_name: bell_brosi_rbcl
     version: "2021-07"
     target_gene: rbcL
     taxonomic_scope: Land plants (rbcL)
@@ -371,6 +405,7 @@ datasets:
     convert_cmd: python3 converters/bell_brosi_rbcl_to_fasta.py source-data/bell_brosi_rbcl/rbcL_plus_Nov2019adds_Jul2021corrections.dada2.fa bell_brosi_rbcl --target-gene rbcL
 
   - short_name: gtdb
+    dataset_name: gtdb_16s
     version: v232
     target_gene: SSU_rRNA_16S_prokaryotic
     taxonomic_scope: Bacteria and Archaea (16S SSU rRNA)
@@ -387,6 +422,7 @@ datasets:
     convert_cmd: python3 converters/gtdb_to_fasta.py source-data/gtdb gtdb_16s --target-gene SSU_rRNA_16S_prokaryotic
 
   - short_name: ncbi_matk
+    dataset_name: ncbi_matk
     version: "nuccore-2026-06"   # NCBI nuccore is a live query — record the fetch month
     target_gene: matK
     taxonomic_scope: Viridiplantae (matK plastid barcode, NCBI nuccore)
