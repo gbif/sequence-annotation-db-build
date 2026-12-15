@@ -324,7 +324,7 @@ datasets:
     endpoints:
       # TODO: replace with official URL from https://unite.ut.ee/repository.php once
       # the user-agreement redirect is resolved. Temporary mirror used in the meantime.
-      - https://labs.gbif.org/~tsjeppesen/sh_general_release_s_all_19.02.2025.tgz
+      - https://hosted-datasets.gbif.org/refdbs/sh_general_release_s_all_19.02.2025.tgz
     prepare_cmd: tar -xzf source-data/unite/sh_general_release_s_all_19.02.2025.tgz -C source-data/unite/
     prepare_sentinel: source-data/unite/sh_general_release_dynamic_s_all_19.02.2025.fasta
     convert_cmd: python3 converters/unite_to_fasta.py source-data/unite/sh_general_release_dynamic_s_all_19.02.2025.fasta unite_its --target-gene ITS_region
