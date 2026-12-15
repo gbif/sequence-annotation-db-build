@@ -49,7 +49,7 @@ datasets:
       National Biodiversity DNA Library (NBDL).
       https://www.ala.org.au/nbdl
     endpoints:
-      - https://labs.gbif.org/~tsjeppesen/nbdl.zip
+      - https://hosted-datasets.gbif.org/refdbs/nbdl.zip
     prepare_cmd: unzip -n source-data/nbdl/nbdl.zip -d source-data/nbdl/extracted
     prepare_sentinel: source-data/nbdl/extracted
     convert_cmd: python3 converters/dwc_to_fasta.py source-data/nbdl/extracted nbdl_12s --target-gene SSU_rRNA_12S_mitochondrial --filter-gene 12s
