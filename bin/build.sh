@@ -17,6 +17,7 @@
 #   bash bin/build.sh --config small12s.yaml                 # use a custom config file
 #   bash bin/build.sh --output-name small_12s                # set output FASTA/UDB base name
 #   bash bin/build.sh --wordlength 8                         # UDB k-mer length (default 12)
+#   bash bin/build.sh --n-run-cap 5                          # longest run of N kept in the index (default 1; off to disable)
 #   bash bin/build.sh --source-dir /path/to/storage           # store source data on external storage
 #   bash bin/build.sh --output-dir /path/to/storage           # write FASTAs and UDB to external storage
 #
@@ -124,6 +125,12 @@ OUTPUT_NAME="gbif_dna_taxonomy_annotation"
 # assignments are structurally unaffected. Gain saturates at 12; 13 adds ~3%.
 # See "Index word length" in README.md for the full rationale.
 WORDLENGTH=12
+# Longest run of N kept in the combined FASTA and the UDB. vsearch scores N as a
+# match for any base, so a GenBank gap placeholder matches whatever lands in it:
+# a fungal ITS2 query hit ncbi_matk OR360811.1 at 100% inside its 510-N gap, and
+# the real hit, 5.3 points lower, fell out of the identity window. 1 leaves no
+# run worth matching. "off" indexes the sequences as converted. See "Runs of N".
+N_RUN_CAP=1
 SOURCE_DIR="$REPO_ROOT/source-data"
 OUTPUT_DIR="$REPO_ROOT/output/fasta"
 DATASET_FASTAS=()  # FASTAs produced by this run, in order
@@ -157,6 +164,13 @@ while [[ $# -gt 0 ]]; do
             [[ "$1" =~ ^[0-9]+$ ]] && [[ "$1" -ge 3 ]] && [[ "$1" -le 15 ]] \
                 || { echo "Error: --wordlength must be an integer 3-15 (got '$1')" >&2; exit 1; }
             WORDLENGTH="$1"
+            ;;
+        --n-run-cap)
+            shift
+            [[ $# -eq 0 ]] && { echo "Error: --n-run-cap requires an integer or 'off'" >&2; exit 1; }
+            [[ "$1" == off ]] || { [[ "$1" =~ ^[0-9]+$ ]] && [[ "$1" -ge 1 ]]; } \
+                || { echo "Error: --n-run-cap must be an integer >= 1 or 'off' (got '$1')" >&2; exit 1; }
+            N_RUN_CAP="$1"
             ;;
         --source-dir)
             shift
@@ -415,6 +429,45 @@ if [[ "$BUILD_COMBINED" == true ]]; then
     fi
     echo "  OK — all $COUNT headers have 23 fields, no whitespace, no null markers"
 
+    # ── cap runs of N ────────────────────────────────────────────────────────
+    # The per-dataset FASTAs keep the sequences exactly as converted; only the
+    # combined FASTA, and so the UDB, is capped. Every run shortened is listed in
+    # the manifest with its original position and length, so a capped reference
+    # can always be traced back to what its source published.
+    #
+    # A record left shorter than 32 bases is dropped here and listed, not left
+    # for vsearch to discard: --makeudb_usearch drops anything under 32 without
+    # failing, so the index would hold fewer records than the FASTA it was built
+    # from, with a line in its log the only sign. Capping the 2026-09-30 index
+    # left nine nbdl_12s records, nothing but N, one base long.
+    NRUN_MANIFEST="$OUTPUT_DIR/${OUTPUT_NAME}.n_runs_capped.tsv"
+    NRUN_DROPPED="$OUTPUT_DIR/${OUTPUT_NAME}.dropped_too_short.tsv"
+    if [[ "$N_RUN_CAP" == off ]]; then
+        echo ""
+        echo "  Runs of N: not capped (--n-run-cap off)"
+        rm -f "$NRUN_MANIFEST" "$NRUN_DROPPED"
+    else
+        echo ""
+        echo "  Capping runs of N at $N_RUN_CAP …"
+        python3 "$REPO_ROOT/bin/cap_n_runs.py" --cap "$N_RUN_CAP" \
+            --manifest "$NRUN_MANIFEST" --dropped "$NRUN_DROPPED" \
+            < "$COMBINED" > "$COMBINED.tmp"
+        mv "$COMBINED.tmp" "$COMBINED"
+        CAPPED_COUNT=$(grep -c "^>" "$COMBINED")
+        DROPPED_COUNT=$(( $(wc -l < "$NRUN_DROPPED") - 1 ))
+        if [[ $(( CAPPED_COUNT + DROPPED_COUNT )) -ne "$COUNT" ]]; then
+            echo "  FAILED — capping lost records: $COUNT in, $CAPPED_COUNT written, $DROPPED_COUNT dropped" >&2
+            exit 1
+        fi
+        echo "  Manifest: $NRUN_MANIFEST"
+        if [[ "$DROPPED_COUNT" -gt 0 ]]; then
+            echo "  Dropped $DROPPED_COUNT records under 32 bases after capping, listed in $NRUN_DROPPED:"
+            tail -n +2 "$NRUN_DROPPED" | head -5 | cut -f1-5 | sed 's/^/    /'
+            [[ "$DROPPED_COUNT" -gt 5 ]] && echo "    …"
+        fi
+        COUNT="$CAPPED_COUNT"
+    fi
+
     # ── build vsearch UDB index ───────────────────────────────────────────────
     if [[ "$DO_UDB" == true ]]; then
         echo ""
@@ -449,6 +502,14 @@ if [[ "$BUILD_COMBINED" == true ]]; then
         for part in "${parts[@]}"; do
             sample_records "$part" "$PER_PART" >> "$SAMPLE"
         done
+        # The parts are uncapped; cap the sample the same way as the index, or a
+        # reference with a long gap cannot find itself at >=99%.
+        if [[ "$N_RUN_CAP" != off ]]; then
+            python3 "$REPO_ROOT/bin/cap_n_runs.py" --cap "$N_RUN_CAP" \
+                --manifest /dev/null --dropped /dev/null \
+                < "$SAMPLE" > "$SAMPLE.tmp" 2>/dev/null
+            mv "$SAMPLE.tmp" "$SAMPLE"
+        fi
         # Key on the WHOLE header, which is what vsearch reports in blast6out
         # column 1 (headers contain no whitespace, so nothing is truncated).
         # Keying on the first field instead would merge distinct records: one
