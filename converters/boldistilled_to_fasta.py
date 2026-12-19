@@ -201,7 +201,10 @@ def main():
         parser.error("expected 2 arguments (source_dir dataset) or 3 (fasta tsv dataset)")
 
     OUTPUT_DIR  = Path(args.output_dir) if args.output_dir else Path("output/fasta")
-    target_gene = args.target_gene.lower()
+    # Verbatim: targetGene is a GBIF vocabulary concept name, not free text, and the
+    # other converters write it unchanged. Lowercasing it here made this source's
+    # headers disagree with mitofish's and pr2's on the same gene.
+    target_gene = args.target_gene
     output_path = OUTPUT_DIR / f"{dataset}.fasta"
 
     for p in (fasta_path, tsv_path):

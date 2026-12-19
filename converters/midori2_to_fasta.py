@@ -189,7 +189,10 @@ def main():
 
     OUTPUT_DIR  = Path(args.output_dir) if args.output_dir else Path("output/fasta")
     fasta_path  = Path(args.fasta_file)
-    target_gene = args.target_gene.lower()
+    # Verbatim: targetGene is a GBIF vocabulary concept name, not free text, and the
+    # other converters write it unchanged. Lowercasing it here made this source's
+    # headers disagree with mitofish's and pr2's on the same gene.
+    target_gene = args.target_gene
     output_path = OUTPUT_DIR / f"{args.dataset}.fasta"
 
     if not fasta_path.exists():
